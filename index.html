@@ -1,0 +1,1681 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kit Match: League Run</title>
+  <style>
+    :root{
+      --ink:#eaf2ff;
+      --muted:#a9b7e6;
+      --shadow: 0 18px 45px rgba(0,0,0,.45);
+      --radius: 18px;
+      --good:#2dd4bf;
+      --bad:#fb7185;
+      --warn:#fbbf24;
+      --accent:#66a6ff;
+      --accent2:#8b5cf6;
+    }
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      color:var(--ink);
+      overflow-x:hidden;
+
+      background:
+        radial-gradient(900px 520px at 90% 12%, rgba(139,92,246,.25) 0%, transparent 60%),
+        radial-gradient(1200px 600px at 15% 8%, rgba(102,166,255,.25) 0%, transparent 65%),
+        linear-gradient(180deg, #083318, #072d16);
+      position:relative;
+    }
+    body::before{
+      content:"";
+      position:fixed;
+      inset:0;
+      pointer-events:none;
+      opacity:.28;
+      background:
+        radial-gradient(circle at 50% 50%, transparent 0 120px, rgba(255,255,255,.65) 121px 123px, transparent 124px),
+        linear-gradient(90deg, transparent 0 49.8%, rgba(255,255,255,.65) 49.8% 50.2%, transparent 50.2% 100%),
+        linear-gradient(rgba(255,255,255,.65), rgba(255,255,255,.65)) left 8% top 35%/2px 30% no-repeat,
+        linear-gradient(rgba(255,255,255,.65), rgba(255,255,255,.65)) left 8% top 35%/18% 2px no-repeat,
+        linear-gradient(rgba(255,255,255,.65), rgba(255,255,255,.65)) left 26% top 35%/2px 30% no-repeat,
+        linear-gradient(rgba(255,255,255,.65), rgba(255,255,255,.65)) left 8% top 65%/18% 2px no-repeat,
+
+        linear-gradient(rgba(255,255,255,.65), rgba(255,255,255,.65)) right 8% top 35%/2px 30% no-repeat,
+        linear-gradient(rgba(255,255,255,.65), rgba(255,255,255,.65)) right 8% top 35%/18% 2px no-repeat,
+        linear-gradient(rgba(255,255,255,.65), rgba(255,255,255,.65)) right 26% top 35%/2px 30% no-repeat,
+        linear-gradient(rgba(255,255,255,.65), rgba(255,255,255,.65)) right 8% top 65%/18% 2px no-repeat,
+
+        linear-gradient(rgba(255,255,255,.65), rgba(255,255,255,.65)) center/2px 2px no-repeat,
+        linear-gradient(rgba(255,255,255,.65), rgba(255,255,255,.65)) 5% 8%/90% 2px no-repeat,
+        linear-gradient(rgba(255,255,255,.65), rgba(255,255,255,.65)) 5% 92%/90% 2px no-repeat,
+        linear-gradient(rgba(255,255,255,.65), rgba(255,255,255,.65)) 5% 8%/2px 84% no-repeat,
+        linear-gradient(rgba(255,255,255,.65), rgba(255,255,255,.65)) 95% 8%/2px 84% no-repeat;
+      filter: drop-shadow(0 8px 20px rgba(0,0,0,.35));
+    }
+
+    body.dragging{
+      -webkit-user-select:none;
+      user-select:none;
+    }
+
+    .wrap{ max-width:1200px; margin:0 auto; padding:18px 14px 26px; }
+
+    header{
+      display:flex; gap:12px; align-items:center; justify-content:space-between;
+      flex-wrap:wrap; margin-bottom:14px;
+    }
+    .title{ display:flex; flex-direction:column; gap:6px; min-width:240px; }
+    .title h1{ margin:0; font-size: clamp(18px, 2.6vw, 28px); letter-spacing:.2px; }
+    .subtitle{ color:rgba(255,255,255,.8); font-size:14px; line-height:1.35; }
+
+    .topbar{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:flex-end; }
+    .pill{
+      display:flex; gap:10px; align-items:center;
+      padding:10px 12px; border-radius:999px;
+      background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.05));
+      border:1px solid rgba(255,255,255,.18);
+      box-shadow: 0 10px 24px rgba(0,0,0,.25);
+      backdrop-filter: blur(10px);
+    }
+    .pill strong{ font-variant-numeric: tabular-nums; letter-spacing:.4px; }
+
+    .btn{
+      border:1px solid rgba(255,255,255,.18);
+      background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.06));
+      color:var(--ink);
+      padding:10px 12px; border-radius: 12px;
+      cursor:pointer;
+      transition: transform .12s ease, filter .12s ease, border-color .12s ease;
+      box-shadow: 0 10px 22px rgba(0,0,0,.25);
+      user-select:none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn:hover{ transform: translateY(-1px); filter: brightness(1.06); border-color: rgba(93,214,255,.35); }
+    .btn:active{ transform: translateY(0px) scale(.99); }
+    .btn[disabled]{ opacity:.5; cursor:not-allowed; transform:none; filter:none; }
+
+    .layout{
+      display:grid;
+      grid-template-columns: 1.1fr .9fr;
+      gap:14px;
+      align-items:start;
+    }
+    @media (max-width: 980px){ .layout{ grid-template-columns: 1fr; } }
+
+    .panel{
+      background: linear-gradient(180deg, rgba(0,0,0,.30), rgba(0,0,0,.18));
+      border:1px solid rgba(255,255,255,.18);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+      backdrop-filter: blur(8px);
+    }
+    .panelHeader{
+      display:flex; justify-content:space-between; align-items:center;
+      padding:14px 14px;
+      border-bottom:1px solid rgba(255,255,255,.14);
+      background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.04));
+    }
+    .panelHeader h2{ margin:0; font-size:16px; letter-spacing:.2px; }
+    .panelHeader .hint{ color:rgba(255,255,255,.75); font-size:12px; }
+
+    .clubs{ padding:14px; display:flex; flex-direction:column; gap:12px; }
+    .clubCard{
+      border:1px solid rgba(255,255,255,.16);
+      background: linear-gradient(180deg, rgba(9,20,44,.55), rgba(9,20,44,.35));
+      border-radius: 16px;
+      padding:12px;
+      position:relative;
+      overflow:hidden;
+    }
+    .clubCard::before{
+      content:"";
+      position:absolute; inset:-2px;
+      background:
+        radial-gradient(280px 120px at 15% 15%, rgba(93,214,255,.12), transparent 60%),
+        radial-gradient(240px 120px at 90% 0%, rgba(139,92,246,.12), transparent 60%);
+      pointer-events:none;
+    }
+    .clubTop{ display:flex; justify-content:space-between; gap:10px; align-items:flex-start; position:relative; }
+    .clubName{ font-weight:900; letter-spacing:.2px; }
+    .clubReq{ color:rgba(255,255,255,.70); font-size:12px; line-height:1.2; text-align:right; }
+
+    .dropRow{ display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:10px; position:relative; }
+
+    .dropZone{
+      border:1px dashed rgba(93,214,255,.55);
+      background: rgba(0,0,0,.18);
+      border-radius:14px;
+      min-height:76px;
+      padding:10px;
+      display:flex;
+      align-items:center;
+      gap:10px;
+      position:relative;
+      transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+    }
+    .dropZone.active{
+      border-color: rgba(45,212,191,.95);
+      box-shadow: 0 0 0 2px rgba(45,212,191,.15) inset, 0 12px 25px rgba(0,0,0,.25);
+      transform: translateY(-1px);
+    }
+    .dropZone.good{
+      border-style:solid;
+      border-color: rgba(45,212,191,.95);
+      background: rgba(45,212,191,.10);
+    }
+
+    .dropLabel{ color:rgba(255,255,255,.75); font-size:12px; width:64px; flex:0 0 auto; }
+    .zoneSlot{ flex:1; display:flex; align-items:center; gap:10px; min-height:56px; }
+    .zoneSlot .ghost{ color: rgba(255,255,255,.45); font-size:12px; }
+
+    .piecesWrap{ padding:14px; position:relative; }
+    .piecesGrid{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:12px;
+      position:relative;
+      min-height: 420px;
+    }
+    @media (max-width: 520px){ .piecesGrid{ grid-template-columns: 1fr; } }
+
+    .piece{
+      border:1px solid rgba(255,255,255,.18);
+      background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.05));
+      border-radius: 16px;
+      padding:10px 12px;
+      display:flex;
+      gap:12px;
+      align-items:center;
+      cursor:grab;
+      user-select:none;
+      touch-action:none;
+      box-shadow: 0 12px 26px rgba(0,0,0,.28);
+      position:relative;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .piece:active{ cursor:grabbing; }
+    .piece.locked{ opacity:.60; cursor:default; }
+
+    .icon{
+      width:46px; height:46px;
+      border-radius: 12px;
+      border:1px solid rgba(255,255,255,.18);
+      background: rgba(0,0,0,.18);
+      position:relative;
+      flex:0 0 auto;
+      overflow:hidden;
+    }
+    .kit.jersey::before,
+    .kit.shorts::before{
+      content:"";
+      position:absolute;
+      left:9px;
+      background: var(--fill, #ffffff);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.22);
+    }
+    .kit.jersey::before{
+      top:10px;
+      width:28px; height:26px;
+      border-radius: 8px 8px 10px 10px;
+    }
+    .kit.shorts::before{
+      top:12px;
+      width:28px; height:22px;
+      border-radius: 6px 6px 10px 10px;
+    }
+    .kit.jersey::after,
+    .kit.shorts::after{
+      content:"";
+      position:absolute;
+      inset:0;
+      background: var(--overlay, none);
+      opacity: .98;
+      pointer-events:none;
+    }
+
+    .pieceText{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+    .pieceText .type{ font-weight:900; letter-spacing:.2px; font-size:13px; }
+    .pieceText .desc{
+      color:rgba(255,255,255,.70);
+      font-size:12px;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      max-width: 260px;
+    }
+    .badge{
+      margin-left:auto;
+      font-size:11px;
+      color: rgba(234,242,255,.9);
+      padding:6px 9px;
+      border-radius: 999px;
+      background: rgba(93,214,255,.10);
+      border:1px solid rgba(93,214,255,.25);
+      flex:0 0 auto;
+      white-space:nowrap;
+    }
+
+    .dragClone{
+      position:fixed;
+      z-index:9999;
+      pointer-events:none;
+      transform: translate(-50%, -50%);
+      width: min(360px, 86vw);
+      opacity:.98;
+      filter: drop-shadow(0 18px 35px rgba(0,0,0,.55));
+    }
+
+    .status{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      justify-content:space-between;
+      padding:12px 14px;
+      border-top:1px solid rgba(255,255,255,.14);
+      color:rgba(255,255,255,.80);
+      font-size:13px;
+      background: rgba(0,0,0,.12);
+      flex-wrap:wrap;
+    }
+    .progress{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    .meter{
+      width:220px;
+      height:10px;
+      border-radius:999px;
+      background: rgba(255,255,255,.10);
+      border:1px solid rgba(255,255,255,.16);
+      overflow:hidden;
+    }
+    .meter > div{
+      height:100%;
+      width:0%;
+      background: linear-gradient(90deg, rgba(93,214,255,.95), rgba(45,212,191,.95));
+      border-radius:999px;
+      transition: width .25s ease;
+    }
+
+    .commentary{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      padding:10px 12px;
+      border-radius: 14px;
+      border:1px solid rgba(255,255,255,.18);
+      background: rgba(0,0,0,.18);
+      box-shadow: 0 10px 22px rgba(0,0,0,.22);
+      margin: 12px 14px 0;
+      color: rgba(255,255,255,.9);
+    }
+    .commentary .mic{
+      width:34px; height:34px;
+      border-radius: 12px;
+      display:grid; place-items:center;
+      background: rgba(102,166,255,.16);
+      border:1px solid rgba(102,166,255,.22);
+      flex:0 0 auto;
+    }
+    .commentary .line{
+      flex:1;
+      font-size:13px;
+      line-height:1.35;
+      color: rgba(255,255,255,.88);
+    }
+
+    .modalBackdrop{
+      position:fixed; inset:0;
+      background: rgba(0,0,0,.60);
+      display:none;
+      align-items:center;
+      justify-content:center;
+      padding:18px;
+      z-index:10000;
+    }
+    .modalBackdrop.show{ display:flex; }
+    .modal{
+      max-width: 820px; width:100%;
+      border-radius: 20px;
+      background: linear-gradient(180deg, rgba(9,20,44,.92), rgba(9,20,44,.88));
+      border:1px solid rgba(255,255,255,.18);
+      box-shadow: 0 30px 80px rgba(0,0,0,.6);
+      overflow:hidden;
+      backdrop-filter: blur(10px);
+    }
+    .modalHead{
+      padding:14px 16px;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      border-bottom:1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.18);
+      gap:10px;
+    }
+    .modalHead strong{ font-size:14px; letter-spacing:.2px; }
+    .modalBody{ padding:16px; color:var(--ink); line-height:1.55; font-size:14px; }
+    .modalBody ul{ margin:10px 0 0 18px; color: rgba(255,255,255,.80); }
+    .modalFoot{
+      padding:14px 16px;
+      display:flex;
+      gap:10px;
+      justify-content:flex-end;
+      border-top:1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.12);
+      flex-wrap:wrap;
+      align-items:center;
+    }
+
+    .toast{
+      position:fixed;
+      left:50%;
+      bottom:16px;
+      transform: translateX(-50%);
+      padding:10px 12px;
+      border-radius: 999px;
+      border:1px solid rgba(255,255,255,.16);
+      background: rgba(0,0,0,.40);
+      color: var(--ink);
+      font-size:13px;
+      box-shadow: 0 18px 50px rgba(0,0,0,.5);
+      opacity:0;
+      pointer-events:none;
+      transition: opacity .2s ease, transform .2s ease;
+      z-index:12000;
+      max-width: 92vw;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .toast.show{ opacity:1; transform: translateX(-50%) translateY(-4px); }
+
+    .confetti{
+      position:fixed; inset:0;
+      pointer-events:none;
+      z-index:11000;
+      overflow:hidden;
+      display:none;
+    }
+    .confetti.show{ display:block; }
+    .confetti i{
+      position:absolute;
+      top:-12px;
+      width:10px;
+      height:16px;
+      border-radius: 2px;
+      animation: fall 1.6s linear forwards;
+      opacity:.95;
+    }
+    @keyframes fall{
+      to{
+        transform: translateY(calc(100vh + 40px)) rotate(540deg);
+        opacity: .85;
+      }
+    }
+
+    .lbTable{
+      width:100%;
+      border-collapse:collapse;
+      margin-top:10px;
+      overflow:hidden;
+      border-radius: 14px;
+      border:1px solid rgba(255,255,255,.16);
+    }
+    .lbTable th, .lbTable td{
+      padding:10px 10px;
+      border-bottom:1px solid rgba(255,255,255,.12);
+      font-size:13px;
+      text-align:left;
+    }
+    .lbTable th{ color: rgba(255,255,255,.85); background: rgba(255,255,255,.06); }
+    .lbTable td{ color: rgba(255,255,255,.88); }
+    .lbTable tr:last-child td{ border-bottom:none; }
+
+    .row{
+      display:flex; gap:10px; align-items:center; flex-wrap:wrap;
+    }
+    input[type="text"]{
+      padding:10px 12px;
+      border-radius: 12px;
+      border:1px solid rgba(255,255,255,.18);
+      background: rgba(0,0,0,.18);
+      color: var(--ink);
+      outline:none;
+      min-width: 220px;
+    }
+    input[type="text"]::placeholder{ color: rgba(255,255,255,.55); }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <div class="title">
+        <h1>Kit Match: League Run</h1>
+        <div class="subtitle" id="subtitle">
+          Drag kits to clubs. Jerseys = <strong>+5</strong>, Shorts = <strong>+10</strong>. Wrong drop = <strong>-1 life</strong>.
+        </div>
+      </div>
+
+      <div class="topbar">
+        <div class="pill"><span>🏁</span><strong id="roundPill">Round 1 / 10</strong></div>
+        <div class="pill"><span>⏱️</span><strong id="timer">08:00</strong></div>
+        <div class="pill"><span>⭐</span><strong id="scorePill">Score: 0</strong></div>
+        <div class="pill"><span>❤️</span><strong id="livesPill">Lives: 5</strong></div>
+        <button class="btn" id="btnStart">Start</button>
+        <button class="btn" id="btnPause" disabled>Pause</button>
+        <button class="btn" id="btnRestart">Restart Game</button>
+        <button class="btn" id="btnLeaderboard">Leaderboard</button>
+        <button class="btn" id="btnHelp">Instructions</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <section class="panel">
+        <div class="panelHeader">
+          <h2>🏟️ Clubs</h2>
+          <div class="hint" id="difficultyHint">Difficulty: Easy (labels visible)</div>
+        </div>
+
+        <div class="commentary" aria-live="polite">
+          <div class="mic">🎙️</div>
+          <div class="line" id="commentaryLine">Waiting for kick-off…</div>
+        </div>
+
+        <div class="clubs" id="clubs"></div>
+
+        <div class="status">
+          <div class="progress">
+            <span id="progressText">0 / 0 placed</span>
+            <div class="meter" aria-hidden="true"><div id="meterFill"></div></div>
+          </div>
+          <div id="gameState">Waiting to start.</div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panelHeader">
+          <h2>🧩 Kit Pieces</h2>
+          <div class="hint">Correct pieces disappear from here after placement.</div>
+        </div>
+        <div class="piecesWrap">
+          <div class="piecesGrid" id="pieces"></div>
+        </div>
+        <div class="status">
+          <div id="timeHint">8 minutes for the full run.</div>
+          <div>Finish a round → +1 life.</div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="modalBackdrop" id="modal">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modalHead">
+        <strong id="modalTitle">Modal</strong>
+        <button class="btn" id="btnCloseModal">Close</button>
+      </div>
+      <div class="modalBody" id="modalBody"></div>
+      <div class="modalFoot" id="modalFoot"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <div class="confetti" id="confetti"></div>
+
+<script>
+(() => {
+  // =========================
+  // Colors
+  // =========================
+  const palette = {
+    white:"#f4f7ff",
+    black:"#0b0f19",
+    blue:"#2563eb",
+    skyblue:"#60a5fa",
+    lightblue:"#8ec5ff",
+    navy:"#0b1a4a",
+    darkblue:"#0a2a5e",
+    red:"#ef4444",
+    darkred:"#7b0f1a",
+    yellow:"#facc15",
+    green:"#22c55e",
+    darkgreen:"#0f6a3a",
+    orange:"#f97316",
+    claret:"#7a1d2b",
+    burgundy:"#6b1020",
+    maroon:"#6b1b1b",
+    purple:"#7c3aed",
+    pink:"#fb7185",
+    gray:"#9ca3af",
+    marine:"#0f4c81"
+  };
+
+  // =========================
+  // Pattern factory
+  // IMPORTANT: the "key" is how matching works.
+  // If two clubs share the same kit spec, any piece of that spec fits.
+  // =========================
+  const Spec = {
+    solid: (label, color) => ({
+      key: `solid:${label}`,
+      label,
+      fill: palette[color] || color,
+      overlay: "none"
+    }),
+    vStripes2: (label, c1, c2) => ({
+      key: `vstripes2:${label}`,
+      label,
+      fill: `repeating-linear-gradient(90deg, ${c1} 0 10px, ${c2} 10px 20px)`,
+      overlay: "none"
+    }),
+    hStripes2: (label, c1, c2) => ({
+      key: `hstripes2:${label}`,
+      label,
+      fill: `repeating-linear-gradient(0deg, ${c1} 0 10px, ${c2} 10px 20px)`,
+      overlay: "none"
+    }),
+    vStripes3: (label, c1, c2, c3) => ({
+      key: `vstripes3:${label}`,
+      label,
+      fill: `repeating-linear-gradient(90deg,
+        ${c1} 0 8px,
+        ${c2} 8px 16px,
+        ${c3} 16px 24px
+      )`,
+      overlay: "none"
+    }),
+    half: (label, left, right) => ({
+      key: `half:${label}`,
+      label,
+      fill: `linear-gradient(90deg, ${left} 0 50%, ${right} 50% 100%)`,
+      overlay: "none"
+    }),
+    centerBand: (label, base, band) => ({
+      key: `band:${label}`,
+      label,
+      fill: base,
+      overlay: `linear-gradient(180deg,
+        transparent 0 40%,
+        ${band} 40% 60%,
+        transparent 60% 100%
+      )`
+    })
+  };
+
+  // Common specs reused across leagues
+  const WHITE = Spec.solid("White", "white");
+  const BLACK = Spec.solid("Black", "black");
+  const RED = Spec.solid("Red", "red");
+  const BLUE = Spec.solid("Blue", "blue");
+  const SKY = Spec.solid("Sky Blue", "skyblue");
+  const NAVY = Spec.solid("Navy", "navy");
+  const DARKBLUE = Spec.solid("Dark Blue", "darkblue");
+  const YELLOW = Spec.solid("Yellow", "yellow");
+  const GREEN = Spec.solid("Green", "green");
+  const ORANGE = Spec.solid("Orange", "orange");
+  const CLARET = Spec.solid("Claret", "claret");
+  const PINK = Spec.solid("Pink", "pink");
+  const PURPLE = Spec.solid("Purple", "purple");
+  const GRAY = Spec.solid("Gray", "gray");
+  const MARINE = Spec.solid("Marine Blue", "marine");
+  const DARKGREEN = Spec.solid("Dark Green", "darkgreen");
+
+  const BW_STRIPES = Spec.vStripes2("Black/White Stripes", palette.black, palette.white);
+  const RB_STRIPES = Spec.vStripes2("Red/Blue Stripes", palette.red, palette.darkblue);
+  const BB_STRIPES = Spec.vStripes2("Black/Blue Stripes", palette.black, palette.blue);
+  const BR_STRIPES = Spec.vStripes2("Black/Red Stripes", palette.black, palette.red);
+  const BG_STRIPES = Spec.vStripes2("Black/Green Stripes", palette.black, palette.green);
+  const WG_STRIPES = Spec.vStripes2("White/Green Stripes", palette.white, palette.green);
+  const WR_STRIPES = Spec.vStripes2("White/Red Stripes", palette.white, palette.red);
+  const BY_STRIPES = Spec.vStripes2("Black/Yellow Stripes", palette.black, palette.yellow);
+  const YB_STRIPES = Spec.vStripes2("Yellow/Dark Blue Stripes", palette.yellow, palette.darkblue);
+  const SB_STRIPES = Spec.vStripes2("Sky Blue/Dark Blue Stripes", palette.skyblue, palette.darkblue);
+  const SC_STRIPES = Spec.vStripes2("Sky Blue/Claret Stripes", palette.skyblue, palette.claret);
+  const GO_STRIPES = Spec.vStripes2("Green/Orange Stripes", palette.green, palette.orange);
+
+  const RBH_STRIPES = Spec.hStripes2("Red/Black Hoops", palette.red, palette.black);
+
+  const PSV_RW_STRIPES = Spec.vStripes2("Red/White Stripes", palette.red, palette.white);
+  const HB_WB_STRIPES = Spec.vStripes2("White/Blue Stripes", palette.white, palette.blue);
+
+  // Special cases
+  const GAL_HALF = Spec.half("Yellow/Dark Red Half", palette.yellow, palette.darkred);
+  const FEY_HALF = Spec.half("White/Red Half", palette.white, palette.red);
+  const UCAT_BAND = Spec.centerBand("White with Blue Band", palette.white, palette.blue);
+
+  // =========================
+  // Rounds (your NEW teams)
+  // =========================
+  const rounds = [
+    {
+      name: "Premier League Round",
+      difficulty: "easy",
+      clubs: [
+        { name:"Chelsea", jersey: BLUE, shorts: BLUE },
+        { name:"Manchester City", jersey: SKY, shorts: WHITE },
+        { name:"Liverpool", jersey: RED, shorts: RED },
+        { name:"Arsenal", jersey: RED, shorts: WHITE },
+        { name:"Tottenham", jersey: WHITE, shorts: NAVY },
+        { name:"Newcastle", jersey: BW_STRIPES, shorts: BLACK },
+        { name:"Aston Villa", jersey: CLARET, shorts: WHITE },
+        { name:"Wolverhampton", jersey: YELLOW, shorts: BLACK },
+      ]
+    },
+    {
+      name: "Bundesliga Round",
+      difficulty: "medium",
+      clubs: [
+        { name:"Bayern Munich", jersey: RED, shorts: RED },
+        { name:"Borussia Dortmund", jersey: YELLOW, shorts: BLACK },
+        { name:"Borussia Mönchengladbach", jersey: WHITE, shorts: WHITE },
+        { name:"Augsburg", jersey: WHITE, shorts: WHITE },
+        { name:"Mainz", jersey: RED, shorts: WHITE },
+        { name:"Werder Bremen", jersey: GREEN, shorts: GREEN },
+        { name:"Hoffenheim", jersey: MARINE, shorts: NAVY },
+        { name:"Eintracht Frankfurt", jersey: BR_STRIPES, shorts: BLACK },
+      ]
+    },
+    {
+      name: "Serie A Round",
+      difficulty: "medium",
+      clubs: [
+        { name:"Inter", jersey: BB_STRIPES, shorts: BLACK },
+        { name:"Milan", jersey: BR_STRIPES, shorts: BLACK },
+        { name:"Napoli", jersey: SKY, shorts: WHITE },
+        { name:"Juventus", jersey: BW_STRIPES, shorts: BLACK },
+        { name:"Sassuolo", jersey: BG_STRIPES, shorts: BLACK },
+        { name:"Como 1907", jersey: BLUE, shorts: BLUE },
+        { name:"Lecce", jersey: YELLOW, shorts: RED },
+        { name:"Cremonese", jersey: Spec.vStripes2("Gray/Red Stripes", palette.gray, palette.red), shorts: RED },
+      ]
+    },
+    {
+      name: "La Liga Round",
+      difficulty: "easy",
+      clubs: [
+        { name:"Real Madrid", jersey: WHITE, shorts: WHITE },
+        { name:"Atlético de Madrid", jersey: WR_STRIPES, shorts: BLUE },
+        { name:"Valencia", jersey: WHITE, shorts: BLACK },
+        { name:"Barcelona", jersey: RB_STRIPES, shorts: BLUE },
+        { name:"Athletic Bilbao", jersey: WR_STRIPES, shorts: BLACK },
+        { name:"Sevilla", jersey: WHITE, shorts: WHITE },
+        { name:"Betis", jersey: WG_STRIPES, shorts: BLACK },
+        { name:"Villarreal", jersey: YELLOW, shorts: YELLOW },
+      ]
+    },
+    {
+      name: "Dutch League Round",
+      difficulty: "hard",
+      clubs: [
+        { name:"PSV", jersey: PSV_RW_STRIPES, shorts: BLACK },
+        { name:"Ajax", jersey: RED, shorts: WHITE },
+        { name:"Feyenoord", jersey: FEY_HALF, shorts: BLACK },
+        { name:"FC Groningen", jersey: WG_STRIPES, shorts: WHITE },
+        { name:"FC Volendam", jersey: ORANGE, shorts: WHITE },
+        { name:"Vitesse", jersey: BY_STRIPES, shorts: BLACK },
+        { name:"Fortuna Sittard", jersey: YELLOW, shorts: YELLOW },
+        { name:"Heerenveen", jersey: HB_WB_STRIPES, shorts: WHITE },
+      ]
+    },
+    {
+      name: "Portuguese League Round",
+      difficulty: "hard",
+      clubs: [
+        { name:"Benfica", jersey: RED, shorts: WHITE },
+        { name:"Sporting Lisboa", jersey: Spec.hStripes2("Green/White Hoops", palette.green, palette.white), shorts: BLACK },
+        { name:"FC Porto", jersey: HB_WB_STRIPES, shorts: BLUE },
+        { name:"SC Braga", jersey: RED, shorts: WHITE },
+        { name:"Rio Ave", jersey: WG_STRIPES, shorts: WHITE },
+        { name:"Estoril Praia", jersey: YELLOW, shorts: BLUE },
+        { name:"Belenenses", jersey: BLUE, shorts: WHITE },
+        { name:"Marítimo", jersey: Spec.vStripes2("Green/Red Stripes", palette.green, palette.red), shorts: WHITE },
+      ]
+    },
+    {
+      name: "Brazilian League Round",
+      difficulty: "superhard",
+      clubs: [
+        { name:"Flamengo", jersey: RBH_STRIPES, shorts: BLACK },
+        { name:"Palmeiras", jersey: DARKGREEN, shorts: WHITE },
+        { name:"Santos", jersey: WHITE, shorts: WHITE },
+        { name:"Grêmio", jersey: Spec.vStripes2("Blue/Black Stripes", palette.blue, palette.black), shorts: BLACK },
+        { name:"Internacional", jersey: RED, shorts: WHITE },
+        { name:"Atlético Mineiro", jersey: BW_STRIPES, shorts: BLACK },
+        { name:"Bahía", jersey: Spec.vStripes2("Dark Blue/Red Stripes", palette.darkblue, palette.red), shorts: BLUE },
+        { name:"Fortaleza", jersey: Spec.vStripes3("Blue/Red/White Stripes", palette.blue, palette.red, palette.white), shorts: BLUE },
+      ]
+    },
+    {
+      name: "MLS Round",
+      difficulty: "superhard",
+      clubs: [
+        { name:"Los Angeles Galaxy", jersey: WHITE, shorts: WHITE },
+        { name:"Inter Miami", jersey: PINK, shorts: PINK },
+        { name:"Los Angeles FC", jersey: BLACK, shorts: BLACK },
+        { name:"Seattle Sounders", jersey: GREEN, shorts: BLUE },
+        { name:"Atlanta United", jersey: BR_STRIPES, shorts: BLACK },
+        { name:"New York City", jersey: SKY, shorts: WHITE },
+        { name:"New York Red Bulls", jersey: WHITE, shorts: RED },
+        { name:"Orlando City", jersey: PURPLE, shorts: PURPLE },
+      ]
+    },
+    {
+      name: "Chilean League Round",
+      difficulty: "ultrahard",
+      clubs: [
+        { name:"Universidad de Chile", jersey: BLUE, shorts: BLUE },
+        { name:"Colo-Colo", jersey: WHITE, shorts: BLACK },
+        { name:"Unión Española", jersey: RED, shorts: BLUE },
+        { name:"Cobreloa", jersey: ORANGE, shorts: ORANGE },
+        { name:"Huachipato", jersey: BB_STRIPES, shorts: BLACK },
+        { name:"Universidad Católica", jersey: UCAT_BAND, shorts: WHITE },
+        { name:"Limache", jersey: RED, shorts: BLACK },
+        { name:"O'Higgins", jersey: SKY, shorts: BLACK },
+      ]
+    },
+    {
+      name: "Turkish League Round",
+      difficulty: "ultrahard",
+      clubs: [
+        { name:"Galatasaray", jersey: GAL_HALF, shorts: WHITE },
+        { name:"Fenerbahçe", jersey: YB_STRIPES, shorts: DARKBLUE },
+        { name:"Beşiktaş", jersey: Spec.vStripes2("White/Black Stripes", palette.white, palette.black), shorts: BLACK },
+        { name:"Trabzonspor", jersey: SC_STRIPES, shorts: Spec.solid("Claret", "claret") },
+        { name:"Antalyaspor", jersey: Spec.half("White/Red Half", palette.white, palette.red), shorts: RED },
+        { name:"Sivasspor", jersey: WR_STRIPES, shorts: WHITE },
+        { name:"Adana Demirspor", jersey: SB_STRIPES, shorts: SKY },
+        { name:"Alanyaspor", jersey: GO_STRIPES, shorts: GREEN },
+      ]
+    },
+  ];
+
+  // =========================
+  // Difficulty label rules
+  // =========================
+  const difficultyText = {
+    easy: "Easy (labels visible)",
+    medium: "Medium (labels visible)",
+    hard: "Hard (labels hidden — only type)",
+    superhard: "Super Hard (labels hidden — only type)",
+    ultrahard: "Ultra Hard (labels hidden — only type)"
+  };
+  function shouldShowLabels(difficulty){
+    return (difficulty === "easy" || difficulty === "medium");
+  }
+
+  // =========================
+  // Game rules
+  // =========================
+  const GAME_TIME = 8 * 60;      // 8 minutes total
+  const START_LIVES = 5;
+  const POINTS_JERSEY = 5;
+  const POINTS_SHORTS = 10;
+
+  // =========================
+  // State
+  // =========================
+  let roundIndex = 0;
+  let started = false;
+  let paused = false;
+  let timeLeft = GAME_TIME;
+  let timerHandle = null;
+
+  let score = 0;
+  let lives = START_LIVES;
+
+  const placed = new Map();   // zoneKey -> pieceId
+  const locked = new Set();   // placed pieceIds
+  let piecesData = [];
+
+  const clubPlacedTypes = new Map(); // clubIdx -> Set('jersey','shorts')
+
+  // drag
+  let dragging = null;
+  let autoScrollRAF = null;
+
+  // =========================
+  // Elements
+  // =========================
+  const elClubs = document.getElementById("clubs");
+  const elPieces = document.getElementById("pieces");
+  const elTimer = document.getElementById("timer");
+  const elScore = document.getElementById("scorePill");
+  const elLives = document.getElementById("livesPill");
+  const elRound = document.getElementById("roundPill");
+  const elDifficultyHint = document.getElementById("difficultyHint");
+
+  const elProgressText = document.getElementById("progressText");
+  const elMeterFill = document.getElementById("meterFill");
+  const elGameState = document.getElementById("gameState");
+  const elTimeHint = document.getElementById("timeHint");
+  const elCommentary = document.getElementById("commentaryLine");
+
+  const btnStart = document.getElementById("btnStart");
+  const btnPause = document.getElementById("btnPause");
+  const btnRestart = document.getElementById("btnRestart");
+  const btnHelp = document.getElementById("btnHelp");
+  const btnLeaderboard = document.getElementById("btnLeaderboard");
+
+  const modal = document.getElementById("modal");
+  const modalTitle = document.getElementById("modalTitle");
+  const modalBody = document.getElementById("modalBody");
+  const modalFoot = document.getElementById("modalFoot");
+  const btnCloseModal = document.getElementById("btnCloseModal");
+
+  const toast = document.getElementById("toast");
+  const confetti = document.getElementById("confetti");
+
+  // =========================
+  // Commentary variety
+  // =========================
+  const commentaryLines = [
+    "That kit fits like it was tailor-made. Clean work.",
+    "Bang! That’s the full kit. No debate.",
+    "Textbook. You’re not guessing — you’re cooking.",
+    "That’s a proper match. Crowd loved it.",
+    "Beautiful. That club’s sorted. Next!",
+    "Elite football IQ right there.",
+    "Perfect. That’s the one.",
+    "Smooth. No hesitation. Respect.",
+    "Absolute class. Keep going.",
+    "That’s a finish worthy of Match of the Day.",
+    "Clinical. Straight into the right box.",
+    "You’re moving like it’s FIFA career mode.",
+    "No VAR needed — that’s correct.",
+    "That’s clean. So clean it should be illegal.",
+    "That’s a captain’s performance.",
+    "Ice-cold. You didn’t even blink."
+  ];
+  const missLines = [
+    "Nah… that’s not it.",
+    "The crowd is NOT feeling that one.",
+    "Wrong kit. Try again, boss.",
+    "That’s a miss. Focus up.",
+    "Oof. Not even close.",
+    "Yeah… no. That belongs somewhere else."
+  ];
+  function setCommentary(text){
+    elCommentary.textContent = text;
+  }
+
+  // =========================
+  // Audio: boo + cheer (no background)
+  // =========================
+  let audioCtx = null;
+  function ensureAudio(){
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume().catch(()=>{});
+  }
+
+  function noiseBuffer(duration=0.35){
+    const sr = audioCtx.sampleRate;
+    const length = Math.floor(sr * duration);
+    const buffer = audioCtx.createBuffer(1, length, sr);
+    const data = buffer.getChannelData(0);
+    for (let i=0;i<length;i++){
+      data[i] = (Math.random()*2 - 1);
+    }
+    return buffer;
+  }
+
+  function boo(){
+    ensureAudio();
+    const now = audioCtx.currentTime;
+
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.18, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+    gain.connect(audioCtx.destination);
+
+    const osc = audioCtx.createOscillator();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.linearRampToValueAtTime(110, now + 0.25);
+    osc.connect(gain);
+
+    const src = audioCtx.createBufferSource();
+    src.buffer = noiseBuffer(0.45);
+    const bp = audioCtx.createBiquadFilter();
+    bp.type = "lowpass";
+    bp.frequency.setValueAtTime(700, now);
+    src.connect(bp);
+    bp.connect(gain);
+
+    osc.start(now);
+    osc.stop(now + 0.6);
+
+    src.start(now);
+    src.stop(now + 0.5);
+  }
+
+  function cheer(){
+    ensureAudio();
+    const now = audioCtx.currentTime;
+
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.22, now + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
+    gain.connect(audioCtx.destination);
+
+    const src = audioCtx.createBufferSource();
+    src.buffer = noiseBuffer(0.9);
+
+    const hp = audioCtx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.setValueAtTime(650, now);
+
+    const bp = audioCtx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(1400, now);
+    bp.Q.setValueAtTime(0.7, now);
+
+    src.connect(hp);
+    hp.connect(bp);
+    bp.connect(gain);
+
+    const clap = audioCtx.createOscillator();
+    clap.type = "square";
+    clap.frequency.setValueAtTime(40, now);
+    const clapGain = audioCtx.createGain();
+    clapGain.gain.setValueAtTime(0.0001, now);
+    clapGain.gain.exponentialRampToValueAtTime(0.08, now + 0.03);
+    clapGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.20);
+    clap.connect(clapGain);
+    clapGain.connect(audioCtx.destination);
+
+    src.start(now);
+    src.stop(now + 0.9);
+
+    clap.start(now);
+    clap.stop(now + 0.22);
+  }
+
+  // =========================
+  // Leaderboard (localStorage)
+  // =========================
+  const LB_KEY = "kitmatch_leaderboard_v4";
+  function loadLB(){
+    try{
+      const raw = localStorage.getItem(LB_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    }catch{ return []; }
+  }
+  function saveLB(arr){
+    localStorage.setItem(LB_KEY, JSON.stringify(arr.slice(0,10)));
+  }
+  function addToLB(name, finalScore, timeUsed){
+    const entry = {
+      name: (name || "Anonymous").slice(0,18),
+      score: finalScore,
+      timeUsed,
+      date: new Date().toISOString().slice(0,10)
+    };
+    const lb = loadLB();
+    lb.push(entry);
+    lb.sort((a,b) => (b.score - a.score) || (a.timeUsed - b.timeUsed));
+    saveLB(lb);
+  }
+  function formatTime(s){
+    const m = Math.floor(s/60), r = s % 60;
+    return `${String(m).padStart(2,"0")}:${String(r).padStart(2,"0")}`;
+  }
+
+  // =========================
+  // UI helpers
+  // =========================
+  function showToast(msg){
+    toast.textContent = msg;
+    toast.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(()=>toast.classList.remove("show"), 1500);
+  }
+
+  function shootConfetti(){
+    confetti.innerHTML = "";
+    confetti.classList.add("show");
+    const colors = [palette.white, palette.red, palette.yellow, palette.skyblue, palette.green, palette.orange, palette.blue, palette.purple, palette.pink];
+    for (let i=0;i<80;i++){
+      const p = document.createElement("i");
+      p.style.left = (Math.random()*100) + "vw";
+      p.style.animationDelay = (Math.random()*0.6) + "s";
+      p.style.animationDuration = (1.2 + Math.random()*1.2) + "s";
+      p.style.width = (6 + Math.random()*8) + "px";
+      p.style.height = (10 + Math.random()*14) + "px";
+      p.style.background = colors[Math.floor(Math.random()*colors.length)];
+      confetti.appendChild(p);
+    }
+    setTimeout(()=>{ confetti.classList.remove("show"); confetti.innerHTML=""; }, 2200);
+  }
+
+  function setStateText(){
+    if (!started){ elGameState.textContent = "Waiting to start."; return; }
+    if (paused){ elGameState.textContent = "Paused."; return; }
+    elGameState.textContent = "Match the kits. Don’t waste lives.";
+  }
+
+  function updateHUD(){
+    elTimer.textContent = formatTime(timeLeft);
+    elScore.textContent = `Score: ${score}`;
+    elLives.textContent = `Lives: ${lives}`;
+    elRound.textContent = `Round ${roundIndex+1} / ${rounds.length}`;
+    elDifficultyHint.textContent = `Difficulty: ${difficultyText[rounds[roundIndex].difficulty] || rounds[roundIndex].difficulty}`;
+  }
+
+  // =========================
+  // Build piece pool for current round (by spec counts)
+  // =========================
+  function shuffle(arr){
+    const a = arr.slice();
+    for (let i=a.length-1;i>0;i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [a[i],a[j]]=[a[j],a[i]];
+    }
+    return a;
+  }
+
+  function buildPiecesForRound(r){
+    const jerseyCounts = new Map();
+    const shortsCounts = new Map();
+
+    for (const c of r.clubs){
+      jerseyCounts.set(c.jersey.key, {spec:c.jersey, count:(jerseyCounts.get(c.jersey.key)?.count||0)+1});
+      shortsCounts.set(c.shorts.key, {spec:c.shorts, count:(shortsCounts.get(c.shorts.key)?.count||0)+1});
+    }
+
+    const pieces = [];
+    let uid = 1;
+
+    for (const {spec,count} of jerseyCounts.values()){
+      for (let i=0;i<count;i++){
+        pieces.push({ id:`j-${spec.key}-${uid++}`, type:"jersey", spec });
+      }
+    }
+    for (const {spec,count} of shortsCounts.values()){
+      for (let i=0;i<count;i++){
+        pieces.push({ id:`s-${spec.key}-${uid++}`, type:"shorts", spec });
+      }
+    }
+    return shuffle(pieces);
+  }
+
+  // =========================
+  // Render
+  // =========================
+  function clubCardHTML(c, idx, showLabels){
+    const req = showLabels
+      ? `Jersey: ${c.jersey.label}<br/>Shorts: ${c.shorts.label}`
+      : `Jersey: ???<br/>Shorts: ???`;
+    return `
+      <div class="clubCard" data-club="${idx}">
+        <div class="clubTop">
+          <div class="clubName">${c.name}</div>
+          <div class="clubReq">${req}</div>
+        </div>
+        <div class="dropRow">
+          <div class="dropZone" data-zone="${idx}:jersey" data-need="${c.jersey.key}">
+            <div class="dropLabel">Jersey</div>
+            <div class="zoneSlot"><div class="ghost">Drop a jersey…</div></div>
+          </div>
+          <div class="dropZone" data-zone="${idx}:shorts" data-need="${c.shorts.key}">
+            <div class="dropLabel">Shorts</div>
+            <div class="zoneSlot"><div class="ghost">Drop shorts…</div></div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function pieceHTML(p, showLabels){
+    const labelType = p.type === "jersey" ? "JERSEY" : "SHORTS";
+    const label = showLabels ? p.spec.label : "";
+    const badge = showLabels ? p.spec.label : "???";
+    return `
+      <div class="piece"
+           data-piece="${p.id}"
+           data-type="${p.type}"
+           data-speckey="${p.spec.key}"
+           role="button" tabindex="0"
+           aria-label="${labelType} ${showLabels ? p.spec.label : ''}">
+        <div class="icon kit ${p.type}"
+             style="--fill:${p.spec.fill}; --overlay:${p.spec.overlay || 'none'};"></div>
+        <div class="pieceText">
+          <div class="type">${labelType}</div>
+          <div class="desc">${label || "No label (hard mode)"} </div>
+        </div>
+        <div class="badge">${badge}</div>
+      </div>
+    `;
+  }
+
+  function updateProgress(){
+    const total = piecesData.length;
+    const done = locked.size;
+    elProgressText.textContent = `${done} / ${total} placed`;
+    elMeterFill.style.width = `${(done/total)*100}%`;
+  }
+
+  function renderRound(){
+    const r = rounds[roundIndex];
+    const showLabels = shouldShowLabels(r.difficulty);
+
+    elClubs.innerHTML = r.clubs.map((c,i)=>clubCardHTML(c,i,showLabels)).join("");
+    piecesData = buildPiecesForRound(r);
+    elPieces.innerHTML = piecesData.map(p=>pieceHTML(p,showLabels)).join("");
+
+    placed.clear();
+    locked.clear();
+    clubPlacedTypes.clear();
+    for (let i=0;i<r.clubs.length;i++) clubPlacedTypes.set(i, new Set());
+
+    document.querySelectorAll(".piece").forEach(el => {
+      el.addEventListener("pointerdown", onPieceDown, { passive:false });
+    });
+
+    updateProgress();
+    updateHUD();
+    setStateText();
+
+    setCommentary(`${r.name}. Let’s see if you actually know ball.`);
+  }
+
+  // =========================
+  // Timer + controls
+  // =========================
+  function tick(){
+    if (!started || paused) return;
+    timeLeft--;
+    updateHUD();
+
+    if (timeLeft <= 30) elTimeHint.textContent = "⏳ 30 seconds left. Panic responsibly.";
+    else if (timeLeft <= 90) elTimeHint.textContent = "⏳ 90 seconds left. Move.";
+    else elTimeHint.textContent = "8 minutes for the full run.";
+
+    if (timeLeft <= 0){
+      endGame(false, "Time’s up. The ref said: no added time.");
+    }
+  }
+
+  function startGame(){
+    if (started) return;
+    started = true;
+    paused = false;
+    btnStart.disabled = true;
+    btnPause.disabled = false;
+    setStateText();
+    ensureAudio();
+    timerHandle = setInterval(tick, 1000);
+    showToast("Kick-off!");
+    setCommentary("Kick-off! Jerseys +5, Shorts +10. Don’t waste lives.");
+  }
+
+  function pauseGame(){
+    if (!started) return;
+    paused = !paused;
+    btnPause.textContent = paused ? "Resume" : "Pause";
+    setStateText();
+    showToast(paused ? "Paused." : "Back on it.");
+  }
+
+  function restartGame(){
+    started = false;
+    paused = false;
+    btnStart.disabled = false;
+    btnPause.disabled = true;
+    btnPause.textContent = "Pause";
+
+    if (timerHandle) clearInterval(timerHandle);
+    timerHandle = null;
+
+    roundIndex = 0;
+    timeLeft = GAME_TIME;
+    score = 0;
+    lives = START_LIVES;
+
+    closeModal();
+    renderRound();
+    showToast("Game restarted.");
+  }
+
+  btnStart.addEventListener("click", startGame);
+  btnPause.addEventListener("click", pauseGame);
+  btnRestart.addEventListener("click", restartGame);
+
+  // =========================
+  // Auto-scroll while dragging (mobile fix)
+  // =========================
+  function startAutoScroll(pointerY){
+    stopAutoScroll();
+    const edge = 90;
+    const maxSpeed = 16;
+
+    const step = () => {
+      if (!dragging || !started || paused) { stopAutoScroll(); return; }
+      const h = window.innerHeight;
+      let dy = 0;
+
+      if (pointerY < edge){
+        const t = (edge - pointerY) / edge;
+        dy = -Math.ceil(t * maxSpeed);
+      } else if (pointerY > h - edge){
+        const t = (pointerY - (h - edge)) / edge;
+        dy = Math.ceil(t * maxSpeed);
+      }
+      if (dy !== 0) window.scrollBy({ top: dy, left: 0, behavior: "auto" });
+      autoScrollRAF = requestAnimationFrame(step);
+    };
+    autoScrollRAF = requestAnimationFrame(step);
+  }
+
+  function stopAutoScroll(){
+    if (autoScrollRAF){
+      cancelAnimationFrame(autoScrollRAF);
+      autoScrollRAF = null;
+    }
+  }
+
+  // =========================
+  // Drag & Drop
+  // =========================
+  function onPieceDown(e){
+    e.preventDefault();
+    if (!started){ showToast("Press Start, homie."); return; }
+    if (paused){ showToast("Resume first."); return; }
+
+    const el = e.currentTarget;
+    const pieceId = el.dataset.piece;
+    if (locked.has(pieceId)) return;
+
+    document.body.classList.add("dragging");
+    ensureAudio();
+
+    const clone = el.cloneNode(true);
+    clone.classList.add("dragClone");
+    document.body.appendChild(clone);
+
+    el.setPointerCapture(e.pointerId);
+    dragging = { pieceId, srcEl: el, cloneEl: clone, pointerId: e.pointerId };
+
+    moveClone(e.clientX, e.clientY);
+    startAutoScroll(e.clientY);
+
+    el.addEventListener("pointermove", onPieceMove, { passive:false });
+    el.addEventListener("pointerup", onPieceUp, { once:true });
+    el.addEventListener("pointercancel", onPieceUp, { once:true });
+  }
+
+  function onPieceMove(e){
+    if (!dragging || e.pointerId !== dragging.pointerId) return;
+    e.preventDefault();
+
+    moveClone(e.clientX, e.clientY);
+    startAutoScroll(e.clientY);
+
+    const zone = findZoneUnderPointer(e.clientX, e.clientY);
+    document.querySelectorAll(".dropZone").forEach(z => z.classList.remove("active"));
+    if (zone) zone.classList.add("active");
+  }
+
+  function moveClone(x,y){
+    dragging.cloneEl.style.left = x + "px";
+    dragging.cloneEl.style.top  = y + "px";
+  }
+
+  function onPieceUp(e){
+    if (!dragging || e.pointerId !== dragging.pointerId) return;
+
+    dragging.srcEl.removeEventListener("pointermove", onPieceMove);
+    stopAutoScroll();
+
+    document.querySelectorAll(".dropZone").forEach(z => z.classList.remove("active"));
+
+    const zone = findZoneUnderPointer(e.clientX, e.clientY);
+    if (zone) attemptPlace(dragging.pieceId, zone);
+    else showToast("Drop it onto a box.");
+
+    dragging.cloneEl.remove();
+    dragging = null;
+    document.body.classList.remove("dragging");
+  }
+
+  function findZoneUnderPointer(x,y){
+    const el = document.elementFromPoint(x,y);
+    if (!el) return null;
+    return el.closest?.(".dropZone") || null;
+  }
+
+  // =========================
+  // Placement logic + scoring + lives + club completion cheer
+  // =========================
+  function attemptPlace(pieceId, zoneEl){
+    const pEl = document.querySelector(`.piece[data-piece="${pieceId}"]`);
+    if (!pEl) return;
+
+    const pieceType = pEl.dataset.type;
+    const pieceSpecKey = pEl.dataset.speckey;
+
+    const zoneKey = zoneEl.dataset.zone;
+    const needKey = zoneEl.dataset.need;
+    const zoneType = zoneKey.split(":")[1];
+
+    if (placed.has(zoneKey)){
+      miss();
+      showToast("That slot is already filled.");
+      return;
+    }
+
+    if (zoneType !== pieceType || pieceSpecKey !== needKey){
+      miss();
+      showToast("Wrong kit.");
+      return;
+    }
+
+    placed.set(zoneKey, pieceId);
+    locked.add(pieceId);
+
+    const add = (pieceType === "jersey") ? POINTS_JERSEY : POINTS_SHORTS;
+    score += add;
+    updateHUD();
+
+    // remove from right side
+    pEl.remove();
+
+    // fill slot
+    const slot = zoneEl.querySelector(".zoneSlot");
+    slot.innerHTML = "";
+
+    const spec = getSpecByKey(pieceSpecKey);
+
+    const tiny = document.createElement("div");
+    tiny.style.display = "flex";
+    tiny.style.alignItems = "center";
+    tiny.style.gap = "10px";
+    tiny.style.width = "100%";
+
+    const icon = document.createElement("div");
+    icon.className = "icon kit " + pieceType;
+    icon.style.setProperty("--fill", spec.fill);
+    icon.style.setProperty("--overlay", spec.overlay || "none");
+    icon.style.width = "44px";
+    icon.style.height = "44px";
+
+    const text = document.createElement("div");
+    text.style.display = "flex";
+    text.style.flexDirection = "column";
+    text.style.gap = "2px";
+
+    const t1 = document.createElement("div");
+    t1.style.fontWeight = "900";
+    t1.style.fontSize = "13px";
+    t1.textContent = `Correct ✅  (+${add})`;
+
+    const t2 = document.createElement("div");
+    t2.style.color = "rgba(255,255,255,.75)";
+    t2.style.fontSize = "12px";
+    t2.textContent = spec.label;
+
+    text.appendChild(t1);
+    text.appendChild(t2);
+
+    tiny.appendChild(icon);
+    tiny.appendChild(text);
+    slot.appendChild(tiny);
+
+    zoneEl.classList.add("good");
+
+    const clubIdx = parseInt(zoneKey.split(":")[0], 10);
+    const set = clubPlacedTypes.get(clubIdx);
+    set.add(pieceType);
+
+    if (set.has("jersey") && set.has("shorts")){
+      cheer();
+      const clubName = rounds[roundIndex].clubs[clubIdx].name;
+      const line = commentaryLines[Math.floor(Math.random()*commentaryLines.length)];
+      setCommentary(`${clubName}: ${line}`);
+      showToast(`FULL KIT ✅ ${clubName}`);
+    } else {
+      setCommentary(pieceType === "jersey" ? "Nice shirt. Finish the kit." : "Shorts locked in. Finish the kit.");
+    }
+
+    updateProgress();
+
+    if (locked.size === piecesData.length){
+      endRound();
+    }
+  }
+
+  function miss(){
+    boo();
+    lives = Math.max(0, lives - 1);
+    updateHUD();
+
+    const line = missLines[Math.floor(Math.random()*missLines.length)];
+    setCommentary(line);
+
+    if (lives <= 0){
+      endGame(false, "No lives left. Crowd is brutal.");
+    }
+  }
+
+  function getSpecByKey(key){
+    const r = rounds[roundIndex];
+    for (const c of r.clubs){
+      if (c.jersey.key === key) return c.jersey;
+      if (c.shorts.key === key) return c.shorts;
+    }
+    return { label:key, fill:palette.white, overlay:"none" };
+  }
+
+  // =========================
+  // Round / Game end
+  // =========================
+  function endRound(){
+    lives += 1;
+    updateHUD();
+
+    cheer();
+    shootConfetti();
+    setCommentary(`Round cleared! +1 life. You’re on smoke.`);
+
+    const isLast = (roundIndex === rounds.length - 1);
+    openRoundModal(isLast);
+  }
+
+  function endGame(win, reason){
+    if (timerHandle) clearInterval(timerHandle);
+    timerHandle = null;
+    paused = true;
+    btnPause.disabled = true;
+    setStateText();
+
+    setCommentary(reason || (win ? "You won." : "Game over."));
+    openGameOverModal(win, reason);
+  }
+
+  // =========================
+  // Modals
+  // =========================
+  function openModal(title, bodyHTML, footHTML){
+    modalTitle.textContent = title;
+    modalBody.innerHTML = bodyHTML;
+    modalFoot.innerHTML = footHTML;
+    modal.classList.add("show");
+  }
+  function closeModal(){ modal.classList.remove("show"); }
+
+  btnCloseModal.addEventListener("click", closeModal);
+  modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
+
+  function openInstructions(){
+    const r = rounds[roundIndex];
+    openModal(
+      "Instructions",
+      `
+      <p>
+        Drag a kit piece into the correct club box.
+        <strong>Jersey = +${POINTS_JERSEY}</strong>, <strong>Shorts = +${POINTS_SHORTS}</strong>.
+      </p>
+      <ul>
+        <li>You have <strong>8:00</strong> for the whole run (all rounds).</li>
+        <li>You have <strong>${START_LIVES} lives</strong> total. Wrong drop = -1 life.</li>
+        <li>Clear a round → <strong>+1 life</strong>.</li>
+        <li>Correct pieces <strong>disappear</strong> from the right to free space.</li>
+        <li>Complete a club kit → <strong>crowd cheer + commentary</strong>.</li>
+        <li>Difficulty now: <strong>${difficultyText[r.difficulty] || r.difficulty}</strong>.</li>
+      </ul>
+      `,
+      `<button class="btn" id="modalStartBtn">${started ? "Close" : "Start"}</button>`
+    );
+    document.getElementById("modalStartBtn").onclick = () => {
+      closeModal();
+      if (!started) startGame();
+    };
+  }
+  btnHelp.addEventListener("click", openInstructions);
+
+  function openRoundModal(isLast){
+    const r = rounds[roundIndex];
+    const body = `
+      <p><strong>${r.name}</strong> cleared.</p>
+      <p>Score: <strong>${score}</strong> • Lives: <strong>${lives}</strong> • Time left: <strong>${formatTime(timeLeft)}</strong></p>
+      ${isLast ? `<p>That was the final round. Finish the run!</p>` : `<p>Next up: <strong>${rounds[roundIndex+1].name}</strong></p>`}
+    `;
+    const foot = `
+      ${isLast ? "" : `<button class="btn" id="btnNextRound">Next Round</button>`}
+      <button class="btn" id="btnCloseRound">Close</button>
+    `;
+    openModal(isLast ? "All Rounds Cleared" : "Round Complete", body, foot);
+
+    document.getElementById("btnCloseRound").onclick = closeModal;
+
+    if (!isLast){
+      document.getElementById("btnNextRound").onclick = () => {
+        closeModal();
+        nextRound();
+      };
+    } else {
+      setTimeout(() => {
+        closeModal();
+        endGame(true, "You cleared the whole run. Crowd is singing your name.");
+      }, 250);
+    }
+  }
+
+  function openLeaderboardModal(){
+    const lb = loadLB();
+    const rows = lb.map((e,i)=>`
+      <tr>
+        <td>${i+1}</td>
+        <td>${escapeHTML(e.name)}</td>
+        <td>${e.score}</td>
+        <td>${formatTime(e.timeUsed)}</td>
+        <td>${escapeHTML(e.date)}</td>
+      </tr>
+    `).join("");
+
+    openModal(
+      "Leaderboard (Top 10)",
+      `
+        <p>Stored locally on this device/browser.</p>
+        <table class="lbTable">
+          <thead>
+            <tr><th>#</th><th>Name</th><th>Score</th><th>Time Used</th><th>Date</th></tr>
+          </thead>
+          <tbody>
+            ${rows || `<tr><td colspan="5">No scores yet. Go set the first one.</td></tr>`}
+          </tbody>
+        </table>
+      `,
+      `<button class="btn" id="lbClose">Close</button>
+       <button class="btn" id="lbClear">Clear Leaderboard</button>`
+    );
+    document.getElementById("lbClose").onclick = closeModal;
+    document.getElementById("lbClear").onclick = () => {
+      localStorage.removeItem(LB_KEY);
+      closeModal();
+      showToast("Leaderboard cleared.");
+    };
+  }
+  btnLeaderboard.addEventListener("click", openLeaderboardModal);
+
+  function openGameOverModal(win, reason){
+    const timeUsed = GAME_TIME - timeLeft;
+
+    const body = `
+      <p>${escapeHTML(reason || (win ? "You won." : "Game over."))}</p>
+      <p><strong>Final score:</strong> ${score} • <strong>Time used:</strong> ${formatTime(timeUsed)}</p>
+      <div class="row" style="margin-top:10px;">
+        <input id="nameInput" type="text" placeholder="Name for leaderboard (e.g., Rod)" maxlength="18" />
+        <button class="btn" id="saveScoreBtn">Save</button>
+      </div>
+      <div style="margin-top:10px;">
+        <button class="btn" id="viewLBBtn">View Leaderboard</button>
+      </div>
+    `;
+
+    const foot = `
+      <button class="btn" id="restartBtn">Restart Game</button>
+      <button class="btn" id="closeBtn">Close</button>
+    `;
+
+    openModal(win ? "FULL RUN CLEARED 🏆" : "Game Over", body, foot);
+
+    document.getElementById("restartBtn").onclick = () => { closeModal(); restartGame(); };
+    document.getElementById("closeBtn").onclick = closeModal;
+
+    document.getElementById("viewLBBtn").onclick = () => { closeModal(); openLeaderboardModal(); };
+
+    document.getElementById("saveScoreBtn").onclick = () => {
+      const name = document.getElementById("nameInput").value.trim() || "Anonymous";
+      addToLB(name, score, timeUsed);
+      showToast("Saved to leaderboard.");
+      setCommentary("Saved. Now go beat it.");
+    };
+  }
+
+  function escapeHTML(s){
+    return String(s).replace(/[&<>"']/g, (m)=>({
+      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+    }[m]));
+  }
+
+  // =========================
+  // Round transitions
+  // =========================
+  function nextRound(){
+    roundIndex = Math.min(roundIndex + 1, rounds.length - 1);
+    renderRound();
+    showToast(`Loaded: ${rounds[roundIndex].name}`);
+  }
+
+  // =========================
+  // Init
+  // =========================
+  function init(){
+    timeLeft = GAME_TIME;
+    score = 0;
+    lives = START_LIVES;
+    roundIndex = 0;
+
+    started = false;
+    paused = false;
+
+    btnStart.disabled = false;
+    btnPause.disabled = true;
+    btnPause.textContent = "Pause";
+
+    updateHUD();
+    renderRound();
+    openInstructions();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html> 
